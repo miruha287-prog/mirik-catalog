@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Catalog</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0f0f11;
+      --card: #18181c;
+      --text: #f3f3f5;
+      --muted: #9b9ba6;
+      --line: #2a2a31;
+      --accent: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 12px;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    select, input {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .thumb {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      background: #121215;
+    }
+    .body {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+    .title { font-size: 14px; font-weight: 600; line-height: 1.25; }
+    .meta { font-size: 12px; color: var(--muted); }
+    .fit { font-size: 11px; color: #c7c7d1; }
+    .price { font-size: 15px; font-weight: 700; margin-top: auto; }
+    .btn {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      background: var(--accent);
+      color: #0f0f11;
+      font-weight: 600;
+      font-size: 13px;
+      padding: 8px;
+      border-radius: 9px;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <select id="catFilter">
+      <option value="all">Все категории</option>
+      <option value="footwear">Обувь</option>
+      <option value="outerwear">Верхняя одежда</option>
+      <option value="tops">Верх</option>
+      <option value="bottoms">Низ</option>
+      <option value="accessories">Аксессуары</option>
+      <option value="other">Другое</option>
+    </select>
+    <select id="sizeFilter">
+      <option value="all">Все размеры</option>
+    </select>
+    <input id="searchInput" type="search" placeholder="Поиск..." />
+  </div>
+
+  <div id="grid" class="grid"></div>
+
+  <script>
+    const MANAGER = "mirikadmin";
+    const tg = window.Telegram?.WebApp;
+    tg?.ready();
+    tg?.expand();
+
+    let catalog = [];
+
+    const catEl = document.getElementById("catFilter");
+    const sizeEl = document.getElementById("sizeFilter");
+    const searchEl = document.getElementById("searchInput");
+    const gridEl = document.getElementById("grid");
+
+    function buildSizeOptions(items) {
+      const sizes = [...new Set(items.map(i => (i.size || "").trim()).filter(Boolean))];
+      sizes.sort((a, b) => a.localeCompare(b, "ru"));
+      for (const s of sizes) {
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        sizeEl.appendChild(opt);
+      }
+    }
+
+    function render() {
+      const cat = catEl.value;
+      const size = sizeEl.value;
+      const q = searchEl.value.trim().toLowerCase();
+
+      const filtered = catalog.filter(item => {
+        if (cat !== "all" && item.category !== cat) return false;
+        if (size !== "all" && item.size !== size) return false;
+        if (q && !`${item.title} ${item.fit_note} ${item.size}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      gridEl.innerHTML = filtered.map(item => {
+        const photo = (item.photos && item.photos[0]) || "";
+        const msg = encodeURIComponent(`Привет! Интересует #${item.id} — ${item.title} (${item.size || "без размера"})`);
+        const buyUrl = `https://t.me/${MANAGER}?text=${msg}`;
+        return `
+          <article class="card">
+            ${photo ? `<img class="thumb" src="${photo}" loading="lazy" alt="">` : `<div class="thumb"></div>`}
+            <div class="body">
+              <div class="title">${item.title}</div>
+              <div class="meta">${item.size ? `Размер: ${item.size}` : "Размер уточняй"}</div>
+              ${item.fit_note ? `<div class="fit">${item.fit_note}</div>` : ""}
+              <div class="price">${item.price ? item.price.toLocaleString("ru-RU") : "По запросу"}</div>
+              <a class="btn" href="${buyUrl}" target="_blank">Написать</a>
+            </div>
+          </article>
+        `;
+      }).join("") || `<div class="meta">Ничего не найдено</div>`;
+    }
+
+    async function init() {
+      const res = await fetch("./catalog.json?v=" + Date.now());
+      catalog = await res.json();
+      buildSizeOptions(catalog);
+      render();
+    }
+
+    catEl.addEventListener("change", render);
+    sizeEl.addEventListener("change", render);
+    searchEl.addEventListener("input", render);
+    init();
+  </script>
+</body>
+</html>
