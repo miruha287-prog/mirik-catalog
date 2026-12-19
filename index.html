@@ -2,39 +2,51 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Catalog</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
       --bg: #0f0f11;
       --card: #18181c;
+      --card-2: #202026;
       --text: #f3f3f5;
       --muted: #9b9ba6;
       --line: #2a2a31;
       --accent: #ffffff;
+      --sale: #ff4d4f;
+      --reserved: #f59e0b;
+      --sold: #6b7280;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 12px;
+      padding: 12px 12px calc(16px + env(safe-area-inset-bottom));
     }
     .controls {
-      display: flex;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
-      flex-wrap: wrap;
       margin-bottom: 12px;
     }
+    .controls #searchInput {
+      grid-column: 1 / -1;
+    }
     select, input {
+      width: 100%;
       background: var(--card);
       color: var(--text);
       border: 1px solid var(--line);
       border-radius: 10px;
-      padding: 8px 10px;
+      padding: 9px 10px;
       font-size: 14px;
+      outline: none;
+    }
+    select:focus, input:focus {
+      border-color: #4a4a55;
     }
     .grid {
       display: grid;
@@ -49,6 +61,9 @@
       display: flex;
       flex-direction: column;
       cursor: pointer;
+    }
+    .card.is-sold {
+      opacity: 0.55;
     }
     .thumb-wrap {
       position: relative;
@@ -78,6 +93,27 @@
       background: #141418;
     }
     .img-fallback.show { display: flex; }
+    .badges {
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 3px 6px;
+      border-radius: 6px;
+      color: #fff;
+      background: rgba(0, 0, 0, 0.72);
+    }
+    .badge-sale { background: var(--sale); }
+    .badge-reserved { background: var(--reserved); color: #111; }
+    .badge-sold { background: var(--sold); }
     .photo-count {
       position: absolute;
       right: 8px;
@@ -92,22 +128,36 @@
       padding: 10px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
       flex: 1;
     }
     .title { font-size: 14px; font-weight: 600; line-height: 1.25; }
     .meta { font-size: 12px; color: var(--muted); }
-    .fit { font-size: 11px; color: #c7c7d1; }
-    .price { font-size: 15px; font-weight: 700; margin-top: auto; }
+    .fit { font-size: 11px; color: #c7c7d1; line-height: 1.3; }
+    .price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-top: auto;
+      padding-top: 2px;
+      flex-wrap: wrap;
+    }
+    .price { font-size: 15px; font-weight: 700; }
+    .old-price {
+      font-size: 12px;
+      color: var(--muted);
+      text-decoration: line-through;
+    }
     .btn {
       display: block;
+      width: 100%;
       text-align: center;
       text-decoration: none;
       background: var(--accent);
       color: #0f0f11;
       font-weight: 600;
       font-size: 13px;
-      padding: 8px;
+      padding: 9px;
       border-radius: 9px;
       margin-top: 4px;
       border: 0;
@@ -122,7 +172,7 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.82);
+      background: rgba(0, 0, 0, 0.84);
       display: none;
       align-items: center;
       justify-content: center;
@@ -170,15 +220,74 @@
       white-space: pre-line;
       margin: 8px 0 12px;
     }
+    .info-card {
+      background: var(--card-2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin: 10px 0;
+    }
+    .info-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .measure-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+    }
+    .measure-row:last-of-type { border-bottom: 0; }
+    .measure-label { color: var(--muted); }
+    .measure-val { font-weight: 600; }
+    .measure-note {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .static-info {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: #d6d6e0;
+    }
+    .static-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+    .static-icon {
+      flex: 0 0 18px;
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.2;
+    }
     .modal-actions {
       display: flex;
       flex-direction: column;
       gap: 8px;
+      margin-top: 12px;
+    }
+    .empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 24px 0;
+      color: var(--muted);
+      font-size: 14px;
     }
   </style>
 </head>
 <body>
   <div class="controls">
+    <input id="searchInput" type="search" placeholder="Поиск (название, размер Л/L, ХЛ/XL, 41)..." />
     <select id="catFilter">
       <option value="all">Все категории</option>
       <option value="footwear">Обувь</option>
@@ -191,7 +300,12 @@
     <select id="sizeFilter">
       <option value="all">Все размеры</option>
     </select>
-    <input id="searchInput" type="search" placeholder="Поиск (название, размер С/S, М/M)..." />
+    <select id="sortSelect">
+      <option value="newest">Сначала новые</option>
+      <option value="price_asc">Сначала дешевле</option>
+      <option value="price_desc">Сначала дороже</option>
+      <option value="sale">Со скидкой</option>
+    </select>
   </div>
 
   <div id="grid" class="grid"></div>
@@ -200,12 +314,29 @@
     <div class="modal" id="modalBox">
       <div class="modal-top">
         <div id="modalTitle" class="title"></div>
-        <button id="modalClose" class="btn btn-ghost" style="margin:0;padding:6px 10px;">Закрыть</button>
+        <button id="modalClose" class="btn btn-ghost" style="width:auto;margin:0;padding:6px 10px;">Закрыть</button>
       </div>
       <div id="modalGallery" class="gallery"></div>
       <div id="modalMeta" class="meta"></div>
-      <div id="modalPrice" class="price"></div>
+      <div id="modalPrice" class="price-row"></div>
       <div id="modalDesc" class="modal-desc"></div>
+      <div id="modalMeasurements"></div>
+
+      <div class="info-card static-info">
+        <div class="static-row">
+          <span class="static-icon">✓</span>
+          <span><strong>Только оригинал.</strong> В наличии исключительно оригинальные вещи.</span>
+        </div>
+        <div class="static-row">
+          <span class="static-icon">🚚</span>
+          <span><strong>Доставка по Украине:</strong> наложенный платёж по предоплате <strong>300 ₴</strong>.</span>
+        </div>
+        <div class="static-row">
+          <span class="static-icon">🌍</span>
+          <span><strong>Доставка за границу:</strong> уточняйте в личные сообщения.</span>
+        </div>
+      </div>
+
       <div class="modal-actions" id="modalActions"></div>
     </div>
   </div>
@@ -220,6 +351,7 @@
 
     const catEl = document.getElementById("catFilter");
     const sizeEl = document.getElementById("sizeFilter");
+    const sortEl = document.getElementById("sortSelect");
     const searchEl = document.getElementById("searchInput");
     const gridEl = document.getElementById("grid");
 
@@ -229,6 +361,7 @@
     const modalMeta = document.getElementById("modalMeta");
     const modalPrice = document.getElementById("modalPrice");
     const modalDesc = document.getElementById("modalDesc");
+    const modalMeasurements = document.getElementById("modalMeasurements");
     const modalActions = document.getElementById("modalActions");
     const modalClose = document.getElementById("modalClose");
 
@@ -238,38 +371,41 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
 
-    // Приводим кириллицу/раскладку к единому виду для поиска размеров (С -> S, М -> M, Х -> X и т.д.)
-    const LAYOUT_MAP = {
-      "й": "q", "ц": "w", "у": "e", "к": "r", "е": "t", "н": "y", "г": "u", "ш": "i", "щ": "o", "з": "p",
-      "ф": "a", "ы": "s", "в": "d", "а": "f", "п": "g", "р": "h", "о": "j", "л": "k", "д": "l",
-      "я": "z", "ч": "x", "с": "c", "м": "v", "и": "b", "т": "n", "ь": "m",
-      "х": "x", "эс": "s", "эм": "m", "эл": "l", "икс": "x"
+    const SHORT_SIZES = new Set(["xs", "s", "m", "l", "xl", "xxl", "2xl", "xxxl", "3xl"]);
+
+    const SIZE_SYNONYMS = {
+      "хс": "xs", "кс": "xs", "иксэс": "xs", "xs": "xs",
+      "с": "s", "эс": "s", "s": "s",
+      "м": "m", "эм": "m", "m": "m",
+      "л": "l", "эл": "l", "l": "l",
+      "хл": "xl", "xл": "xl", "хl": "xl", "xl": "xl",
+      "ххл": "xxl", "xxl": "xxl", "2xl": "xxl", "2хл": "xxl",
+      "хххл": "3xl", "xxxl": "3xl", "3xl": "3xl", "3хл": "3xl"
     };
 
-    function normalizeLayout(str = "") {
-      let s = String(str).toLowerCase().trim();
-      s = s.replace(/xxxl/g, "3xl").replace(/xxl/g, "2xl");
-      return [...s].map(ch => LAYOUT_MAP[ch] || ch).join("");
+    function normalizeToken(token = "") {
+      const t = String(token).toLowerCase().trim();
+      return SIZE_SYNONYMS[t] || t;
+    }
+
+    function getSizeTokens(raw = "") {
+      if (!raw) return [];
+      return [...new Set(
+        String(raw)
+          .replace(/[,;]+$/g, "")
+          .split(/[\s/|,-]+/)
+          .map(normalizeToken)
+          .filter(Boolean)
+      )];
     }
 
     function cleanSize(raw) {
-      if (!raw) return "";
-      const parts = String(raw)
-        .replace(/[,;]+$/g, "")
-        .split(/\s*\|\s*|\s*,\s*|\s*\/\s*/)
-        .map(x => x.trim().toUpperCase())
-        .filter(Boolean);
-
-      const normalized = parts.map(p => {
-        if (p === "С") return "S";
-        if (p === "М") return "M";
-        if (p === "Л") return "L";
-        if (p === "ХЛ" || p === "XL") return "XL";
-        if (p === "ХХЛ" || p === "XXL") return "XXL";
-        if (p === "ХС" || p === "XS") return "XS";
-        return p;
+      const tokens = getSizeTokens(raw).map(t => {
+        if (t === "xxl") return "XXL";
+        if (t === "3xl") return "3XL";
+        return t.toUpperCase();
       });
-      return [...new Set(normalized)].join(" / ");
+      return tokens.join(" / ");
     }
 
     function normalizePhotoPath(src) {
@@ -277,11 +413,29 @@
       return String(src).trim().replace(/\\/g, "/").replace(/^\.\//, "");
     }
 
+    function parsePriceNum(val) {
+      if (val === null || val === undefined || val === "") return null;
+      const num = Number(String(val).replace(/[^\d.]/g, ""));
+      return Number.isFinite(num) && num > 0 ? num : null;
+    }
+
     function formatPrice(price) {
-      if (price === null || price === undefined || price === "") return "По запросу";
-      const num = Number(String(price).replace(/[^\d.]/g, ""));
-      if (!Number.isFinite(num) || num <= 0) return String(price);
+      const num = parsePriceNum(price);
+      if (num === null) return price ? String(price) : "По запросу";
       return `${num.toLocaleString("ru-RU")} ₴`;
+    }
+
+    function getItemStatus(item) {
+      const s = String(item.status || "available").toLowerCase();
+      if (s === "sold" || s === "продано") return "sold";
+      if (s === "reserved" || s === "бронь") return "reserved";
+      return "available";
+    }
+
+    function hasDiscount(item) {
+      const p = parsePriceNum(item.price);
+      const oldP = parsePriceNum(item.old_price);
+      return p !== null && oldP !== null && oldP > p;
     }
 
     function buildBuyUrl(item) {
@@ -298,15 +452,68 @@
     }
 
     function buildSizeOptions(items) {
-      const sizes = [...new Set(items.map(i => cleanSize(i.size)).filter(Boolean))];
-      sizes.sort((a, b) => a.localeCompare(b, "ru"));
+      const set = new Set();
+      items.forEach(item => {
+        getSizeTokens(item.size).forEach(t => {
+          set.add(t === "xxl" ? "XXL" : t === "3xl" ? "3XL" : t.toUpperCase());
+        });
+      });
+
+      const order = ["XS", "S", "M", "L", "XL", "XXL", "3XL"];
+      const sizes = [...set].sort((a, b) => {
+        const ia = order.indexOf(a);
+        const ib = order.indexOf(b);
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        const na = parseFloat(a);
+        const nb = parseFloat(b);
+        if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+        return a.localeCompare(b, "ru");
+      });
+
       sizeEl.innerHTML = `<option value="all">Все размеры</option>`;
       for (const s of sizes) {
         const opt = document.createElement("option");
-        opt.value = s;
+        opt.value = normalizeToken(s);
         opt.textContent = s;
         sizeEl.appendChild(opt);
       }
+    }
+
+    function renderMeasurements(item) {
+      const m = item.measurements || {};
+      const rows = [];
+
+      if (m.insole) {
+        rows.push(["Длина стельки", `${m.insole} см`]);
+      } else {
+        if (m.length) rows.push(["Длина", `${m.length} см`]);
+        if (m.chest) rows.push(["Грудь", `${m.chest} см`]);
+        if (m.sleeve) rows.push(["Рукав", `${m.sleeve} см`]);
+      }
+
+      if (!rows.length) {
+        modalMeasurements.innerHTML = "";
+        return;
+      }
+
+      const note = m.insole
+        ? "Замер длины стельки в сантиметрах."
+        : "Замеры в сантиметрах, вещь в разложенном виде.";
+
+      modalMeasurements.innerHTML = `
+        <div class="info-card">
+          <div class="info-title">📏 Замеры</div>
+          ${rows.map(([label, val]) => `
+            <div class="measure-row">
+              <span class="measure-label">${esc(label)}</span>
+              <span class="measure-val">${esc(val)}</span>
+            </div>
+          `).join("")}
+          <div class="measure-note">${note}</div>
+        </div>
+      `;
     }
 
     function openModal(item) {
@@ -314,8 +521,14 @@
       modalTitle.textContent = item.title || "Без названия";
       const sizeText = cleanSize(item.size);
       modalMeta.textContent = sizeText ? `Размер: ${sizeText}` : "Размер уточняй";
-      modalPrice.textContent = formatPrice(item.price);
-      modalDesc.textContent = item.fit_note || "Описание не указано.";
+
+      const oldPriceHtml = hasDiscount(item)
+        ? `<span class="old-price">${esc(formatPrice(item.old_price))}</span>`
+        : "";
+      modalPrice.innerHTML = `<span class="price">${esc(formatPrice(item.price))}</span>${oldPriceHtml}`;
+
+      modalDesc.textContent = item.description || item.fit_note || "Описание не указано.";
+      renderMeasurements(item);
 
       modalGallery.innerHTML = photos.length
         ? photos.map(src => `<img src="${esc(src)}" alt="${esc(item.title)}">`).join("")
@@ -353,49 +566,88 @@
 
     function matchesQuery(item, rawQ) {
       if (!rawQ) return true;
-      const qLower = rawQ.toLowerCase();
-      const qLayout = normalizeLayout(rawQ);
-      const cleanSz = cleanSize(item.size).toLowerCase();
-      const hay = `${item.title || ""} ${item.fit_note || ""} ${item.size || ""} ${cleanSz}`.toLowerCase();
-      const hayLayout = normalizeLayout(hay);
+      const tokens = rawQ.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      const sizeTokens = getSizeTokens(item.size);
+      const textHay = `${item.title || ""} ${item.fit_note || ""} ${item.description || ""}`.toLowerCase();
 
-      const tokens = qLower.split(/\s+/).filter(Boolean);
-      const tokensLayout = qLayout.split(/\s+/).filter(Boolean);
-
-      return tokens.every((t, i) => {
-        const tl = tokensLayout[i] || t;
-        // Для коротких размеров (s/m/l/xl) проверяем совпадение как отдельного размера
-        if (["s", "m", "l", "xl", "xxl", "xs"].includes(tl)) {
-          const sizeTokens = normalizeLayout(cleanSz).split(/[\s/|,-]+/).filter(Boolean);
-          return sizeTokens.includes(tl) || hay.includes(t);
+      return tokens.every(rawToken => {
+        const norm = normalizeToken(rawToken);
+        // Для размеров одежды (s/m/l/xl/xxl/xs) проверяем строго токен размера
+        if (SHORT_SIZES.has(norm)) {
+          return sizeTokens.includes(norm);
         }
-        return hay.includes(t) || hayLayout.includes(tl);
+        // Для числовых размеров обуви (например, 41, 42.5) тоже ищем точно в размерах или в тексте
+        if (/^\d{2}([.,]\d)?$/.test(norm)) {
+          return sizeTokens.includes(norm.replace(",", ".")) || textHay.includes(norm);
+        }
+        return textHay.includes(rawToken) || sizeTokens.includes(norm);
       });
+    }
+
+    function sortItems(items, sortMode) {
+      const list = [...items];
+      list.sort((a, b) => {
+        // Проданные всегда в конец
+        const sa = getItemStatus(a) === "sold" ? 1 : 0;
+        const sb = getItemStatus(b) === "sold" ? 1 : 0;
+        if (sa !== sb) return sa - sb;
+
+        if (sortMode === "price_asc") {
+          const pa = parsePriceNum(a.price) ?? Number.MAX_SAFE_INTEGER;
+          const pb = parsePriceNum(b.price) ?? Number.MAX_SAFE_INTEGER;
+          return pa - pb;
+        }
+        if (sortMode === "price_desc") {
+          const pa = parsePriceNum(a.price) ?? -1;
+          const pb = parsePriceNum(b.price) ?? -1;
+          return pb - pa;
+        }
+        if (sortMode === "sale") {
+          const da = hasDiscount(a) ? 1 : 0;
+          const db = hasDiscount(b) ? 1 : 0;
+          if (da !== db) return db - da;
+        }
+        // newest по id по убыванию
+        return (Number(b.id) || 0) - (Number(a.id) || 0);
+      });
+      return list;
     }
 
     function render() {
       const cat = catEl.value;
       const size = sizeEl.value;
+      const sortMode = sortEl.value;
       const q = searchEl.value.trim();
 
       const filtered = catalog.filter(item => {
         if (cat !== "all" && item.category !== cat) return false;
-        if (size !== "all" && cleanSize(item.size) !== size) return false;
+        if (size !== "all" && !getSizeTokens(item.size).includes(size)) return false;
+        if (sortMode === "sale" && !hasDiscount(item)) return false;
         return matchesQuery(item, q);
       });
 
+      const sorted = sortItems(filtered, sortMode);
+
       gridEl.innerHTML = "";
-      if (!filtered.length) {
-        gridEl.innerHTML = `<div class="meta">Ничего не найдено</div>`;
+      if (!sorted.length) {
+        gridEl.innerHTML = `<div class="empty">Ничего не найдено</div>`;
         return;
       }
 
-      filtered.forEach(item => {
+      sorted.forEach(item => {
         const photos = (Array.isArray(item.photos) ? item.photos : []).map(normalizePhotoPath).filter(Boolean);
         const thumb = photos[0] || "";
         const sizeText = cleanSize(item.size);
+        const status = getItemStatus(item);
+        const sale = hasDiscount(item);
+
+        const badges = [];
+        if (status === "sold") badges.push(`<span class="badge badge-sold">Продано</span>`);
+        else if (status === "reserved") badges.push(`<span class="badge badge-reserved">Бронь</span>`);
+        else if (sale) badges.push(`<span class="badge badge-sale">Sale</span>`);
+
         const card = document.createElement("article");
-        card.className = "card";
+        card.className = `card${status === "sold" ? " is-sold" : ""}`;
         card.innerHTML = `
           <div class="thumb-wrap">
             ${thumb ? `<img class="thumb" src="${esc(thumb)}" loading="lazy" alt="${esc(item.title)}">` : ""}
@@ -403,13 +655,17 @@
               <span>Фото не найдено</span>
               <span>${esc(thumb || "нет пути")}</span>
             </div>
+            ${badges.length ? `<div class="badges">${badges.join("")}</div>` : ""}
             ${photos.length > 1 ? `<span class="photo-count">${photos.length} фото</span>` : ""}
           </div>
           <div class="body">
             <div class="title">${esc(item.title || "")}</div>
             <div class="meta">${sizeText ? `Размер: ${esc(sizeText)}` : "Размер уточняй"}</div>
             ${item.fit_note ? `<div class="fit">${esc(item.fit_note)}</div>` : ""}
-            <div class="price">${esc(formatPrice(item.price))}</div>
+            <div class="price-row">
+              <span class="price">${esc(formatPrice(item.price))}</span>
+              ${sale ? `<span class="old-price">${esc(formatPrice(item.old_price))}</span>` : ""}
+            </div>
             <a class="btn" href="${esc(buildBuyUrl(item))}" target="_blank" rel="noopener">Написать</a>
           </div>
         `;
@@ -439,6 +695,7 @@
     });
     catEl.addEventListener("change", render);
     sizeEl.addEventListener("change", render);
+    sortEl.addEventListener("change", render);
     searchEl.addEventListener("input", render);
     init();
   </script>
