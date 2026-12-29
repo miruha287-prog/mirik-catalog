@@ -134,7 +134,7 @@
     "category": "footwear",
     "price": 5000,
     "old_price": null,
-    "status": "available",
+    "status": "sold",
     "size": "39",
     "fit_note": "",
     "measurements": {
